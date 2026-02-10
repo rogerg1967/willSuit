@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+wheels/
+.venv/
+*.egg
+
+# Environment files (contain secrets)
+.env
+backend/.env
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build output
+frontend/dist/
+frontend/dist-ssr/
+backend/app/static/
+
+# Runtime directories
+backend/uploads/
+backend/cache/
+backend/logs/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Coverage
+coverage/
+.coverage
+htmlcov/
+
+# Cypress
+/cypress/videos/
+/cypress/screenshots/
+
+# Lock files (keep package-lock.json and uv.lock)
+*.local
+
+# Misc
+prompts.md

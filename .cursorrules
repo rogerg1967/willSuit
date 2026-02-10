@@ -1,0 +1,279 @@
+# AI Document Analyzer - Cursor Rules
+
+You are an AI assistant helping with an AI-powered document analyzer project. This is a full-stack application with a FastAPI Python backend and Vue.js frontend.
+
+## Project Structure
+
+- **Backend**: FastAPI (Python 3.10+) with SQLAlchemy, Alembic, Anthropic AI integration
+- **Frontend**: Vue 3 (Composition API) with Pinia, Tailwind CSS, Vue Router
+- **Database**: PostgreSQL with SQLAlchemy ORM
+- **AI Service**: Anthropic Claude for document analysis
+- **Architecture**: Clean separation with models, routes, services pattern
+
+## Code Style & Standards
+
+### Python Backend (FastAPI)
+
+#### General Patterns
+- Use **async/await** for all I/O operations
+- Follow **type hints** extensively with Pydantic models
+- Use **dependency injection** pattern for services
+- Implement comprehensive **error handling** with try/catch blocks
+- Use **context logging** for debugging and monitoring
+
+#### File Organization
+- `models/`: Pydantic models and SQLAlchemy models
+- `routes/`: FastAPI router endpoints  
+- `services/`: Business logic and external service integrations
+- `config/`: Application settings and database configuration
+- `utils/`: Utility functions and helpers
+
+#### Code Examples
+```python
+# Service method pattern
+async def analyze_document(self, document: UploadedDocument) -> AnalysisStatus:
+    try:
+        self.context_logger.log_event('analysis_start', {
+            'document_id': document.file_uuid,
+            'filename': document.filename
+        })
+        
+        # Business logic here
+        result = await self.anthropic_service.analyze(document)
+        
+        self.context_logger.log_event('analysis_complete', {
+            'document_id': document.file_uuid,
+            'success': True
+        })
+        
+        return result
+    except Exception as e:
+        self.context_logger.log_error('analysis', 'document', 'analysis_failed', str(e))
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+# Route pattern
+@router.post("/analyze", response_model=AnalysisResult)
+async def analyze_document_endpoint(
+    document: UploadedFile = File(...),
+    analyzer: DocumentAnalyzer = Depends(get_analyzer)
+):
+    """Analyze uploaded document."""
+    return await analyzer.analyze_document(document)
+```
+
+#### Naming Conventions
+- **Functions/methods**: `snake_case` with descriptive verbs
+- **Variables**: `snake_case`
+- **Classes**: `PascalCase`
+- **Constants**: `UPPER_SNAKE_CASE`
+- **Database models**: `PascalCase` (e.g., `TrainingSession`)
+- **API endpoints**: kebab-case in URLs (`/api/training-sessions`)
+
+### Vue.js Frontend
+
+#### General Patterns
+- Use **Vue 3 Composition API** with `<script setup>`
+- Use **Pinia** for state management
+- Implement **reactive error handling** and loading states
+- Use **Tailwind CSS** classes for styling
+- Follow **component composition** over large monolithic components
+
+#### Component Structure
+```vue
+<template>
+  <!-- Use semantic HTML and Tailwind CSS -->
+  <div class="max-w-4xl mx-auto p-6">
+    <LoadingSpinner v-if="isLoading" />
+    <ErrorMessage v-if="error" :message="error" @dismiss="clearError" />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useDocumentStore } from '@/stores/documentStore.js'
+
+// Store usage
+const documentStore = useDocumentStore()
+
+// Reactive state
+const isLoading = ref(false)
+const error = ref('')
+
+// Computed properties
+const canProcess = computed(() => !isLoading.value && !error.value)
+
+// Methods
+const clearError = () => {
+  error.value = ''
+}
+
+// Lifecycle
+onMounted(async () => {
+  await loadData()
+})
+</script>
+```
+
+#### Store Patterns (Pinia)
+```javascript
+export const useDocumentStore = defineStore('document', {
+  state: () => ({
+    documents: [],
+    isLoading: false,
+    error: null,
+  }),
+  
+  getters: {
+    hasDocuments: (state) => state.documents.length > 0,
+  },
+  
+  actions: {
+    async uploadDocument(file, documentType) {
+      try {
+        this.isLoading = true
+        this.error = null
+        
+        const response = await api.uploadDocument(file, documentType)
+        this.documents.push(response.data)
+        
+        return response
+      } catch (error) {
+        this.error = error.message
+        throw error
+      } finally {
+        this.isLoading = false
+      }
+    },
+  },
+})
+```
+
+#### Naming Conventions
+- **Components**: `PascalCase` (e.g., `DocumentAnalyzer.vue`)
+- **Composables**: `camelCase` starting with `use` (e.g., `useDocumentUpload`)
+- **Variables/functions**: `camelCase`
+- **Events**: `kebab-case` (e.g., `@document-uploaded`)
+- **Props**: `camelCase`
+
+## Database & Models
+
+### SQLAlchemy Models
+- Use **UUID primary keys** for public-facing IDs
+- Include **created_at** and **updated_at** timestamps
+- Use **relationship()** for foreign keys with proper loading strategies
+- Include **__tablename__** explicitly
+
+```python
+class TrainingSession(Base):
+    __tablename__ = "training_sessions"
+    
+    id = Column(Integer, primary_key=True)
+    session_uuid = Column(String, unique=True, nullable=False)
+    session_name = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    sample_file = relationship("FileMetadata", foreign_keys=[sample_file_id])
+```
+
+### Pydantic Models
+- Use for **request/response validation**
+- Include **examples** in schema
+- Use **Field()** for validation rules
+- Separate models for create/read/update operations
+
+## API Design
+
+### Endpoint Patterns
+- **REST-ful** URLs: `/api/documents`, `/api/analysis`
+- **HTTP methods**: GET (read), POST (create), PUT (update), DELETE (remove)
+- **Response format**: Consistent JSON with data/error structure
+- **Status codes**: Use appropriate HTTP codes (200, 201, 400, 404, 500)
+
+### Error Handling
+```python
+# Backend
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc):
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": f"Internal server error: {str(exc)}",
+            "type": "internal_server_error"
+        }
+    )
+
+# Frontend
+const handleApiError = (error) => {
+  const message = error.response?.data?.detail || error.message || 'An error occurred'
+  showError(message)
+}
+```
+
+## Development Guidelines
+
+### Code Quality
+- **Always** include error handling for async operations
+- **Use** TypeScript-style JSDoc for JavaScript functions
+- **Include** loading states for async operations
+- **Validate** user inputs on both frontend and backend
+- **Log** important events using context logger (backend)
+
+### Testing Approach
+- **Unit tests** for business logic
+- **Integration tests** for API endpoints
+- **Component tests** for Vue components
+- **E2E tests** for critical user flows
+
+### Performance
+- **Lazy load** large components
+- **Debounce** user input handlers
+- **Cache** API responses when appropriate
+- **Optimize** database queries with proper indexing
+
+### Security
+- **Validate** all inputs
+- **Sanitize** file uploads
+- **Use** environment variables for secrets
+- **Implement** proper CORS configuration
+
+## File Naming
+
+### Backend
+- **Python files**: `snake_case.py`
+- **Modules**: `snake_case` directory names
+- **Tests**: `test_*.py` or `*_test.py`
+
+### Frontend
+- **Components**: `PascalCase.vue`
+- **Stores**: `camelCase.js`
+- **Utils**: `camelCase.js`
+- **Views**: `PascalCase.vue`
+
+## Environment & Dependencies
+
+### Backend Dependencies
+- Use **pyproject.toml** for dependency management
+- **Pin** major versions, allow patch updates
+- Include **development dependencies** separately
+
+### Frontend Dependencies
+- Use **package.json** with **exact versions** for critical deps
+- Use **^** for minor updates on utility packages
+- Keep **devDependencies** separate
+
+## Documentation
+
+### Code Comments
+- **Docstrings** for all public methods (Python)
+- **JSDoc** comments for complex functions (JavaScript)
+- **Inline comments** for complex business logic
+- **README** files for setup instructions
+
+### API Documentation
+- **OpenAPI/Swagger** auto-generated docs at `/docs`
+- **Example requests/responses** in docstrings
+- **Error response** documentation
+
+Remember: This is an AI-powered document analysis tool focused on PDF processing, training document management, and intelligent Q&A generation. Maintain consistency with existing patterns and prioritize user experience in document upload and analysis workflows. 
